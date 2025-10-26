@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Guest Lookup – Table & Seat Finder</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, "Helvetica Neue", Arial; background: #0f172a; color: #e5e7eb; margin: 0; padding: 20px; }
+    h1 { font-size: 24px; margin-bottom: 5px; }
+    .hint { color: #9ca3af; margin-bottom: 15px; }
+    .bar { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+    input, button { padding: 10px 14px; border-radius: 10px; border: none; font-size: 16px; }
+    input[type="file"] { background: #1f2937; color: #e5e7eb; }
+    input[type="search"] { flex: 1; background: #1f2937; color: #e5e7eb; }
+    button { background: #22c55e; color: white; font-weight: 600; cursor: pointer; }
+    .grid { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 10px; }
+    @media(min-width:600px){ .grid { grid-template-columns: 1fr 1fr; } }
+    .row { background: #1f2937; padding: 12px; border-radius: 10px; display: flex; justify-content: space-between; align-items: center; }
+    .name { font-weight: 600; }
+    .meta { color: #9ca3af; font-size: 13px; }
+    .badge { background: #22c55e33; color: #bbf7d0; padding: 6px 10px; border-radius: 8px; font-weight: 600; }
+    .seat { background: #60a5fa33; color: #dbeafe; }
+    .empty { color: #9ca3af; text-align: center; padding: 20px; border: 1px dashed #374151; border-radius: 10px; }
+  </style>
+</head>
+<body>
+  <h1>Guest Lookup</h1>
+  <div class="hint">Search by name, ID, or email to see the table and seat assignment.</div>
+  <div class="bar">
+    <input id="file" type="file" accept=".csv"/>
+    <input id="q" type="search" placeholder="Search name, ID, or email..."/>
+    <button id="clear">Clear</button>
+  </div>
+  <div id="results" class="grid"></div>
+  <div id="empty" class="empty">Load a CSV to start or try demo data. <button id="demo">Demo</button></div>
+
+<script>
+function parseCSV(text){
+  const rows=[];let i=0,cur='',inQ=false,row=[];
+  while(i<text.length){const c=text[i];
+    if(inQ){if(c=='"'){if(text[i+1]=='"'){cur+='"';i++;}else inQ=false;}else cur+=c;}
+    else{if(c=='"')inQ=true;else if(c==','){row.push(cur);cur='';}
+    else if(c=='\n'){row.push(cur);rows.push(row);row=[];cur='';}
+    else if(c!='\r')cur+=c;}i++;}
+  if(cur.length>0||row.length>0){row.push(cur);rows.push(row);}return rows;
+}
+function escapeHTML(s){return s.replace(/[&<>]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[m]));}
+let data=[];
+function loadRows(rows){
+  const head=rows[0].map(h=>h.trim().toLowerCase());
+  const idx={name:head.findIndex(h=>h.includes('name')),id:head.findIndex(h=>h=='id'||h.includes('guest')),email:head.findIndex(h=>h.includes('mail')),table:head.findIndex(h=>h.includes('table')),seat:head.findIndex(h=>h.includes('seat'))};
+  data=rows.slice(1).map(r=>({name:r[idx.name]||'',id:r[idx.id]||'',email:r[idx.email]||'',table:r[idx.table]||'',seat:r[idx.seat]||'',_hay:(r.join(' ')||'').toLowerCase()}));
+  render('');
+}
+function render(q){
+  q=q.trim().toLowerCase();let res=data;
+  if(q)res=data.filter(r=>r._hay.includes(q));
+  const cont=document.getElementById('results');cont.innerHTML='';
+  const empty=document.getElementById('empty');
+  if(!data.length){empty.style.display='block';return;}empty.style.display='none';
+  if(!res.length){cont.innerHTML='<div class="empty">No matches</div>';return;}
+  for(const r of res){const div=document.createElement('div');div.className='row';
+    div.innerHTML=`<div><div class="name">${escapeHTML(r.name)}</div><div class="meta">${escapeHTML(r.id)} • ${escapeHTML(r.email)}</div></div><div><div class="badge">Table ${escapeHTML(r.table)}</div> <div class="badge seat">Seat ${escapeHTML(r.seat)}</div></div>`;cont.appendChild(div);}
+}
+document.getElementById('file').addEventListener('change',e=>{
+  const f=e.target.files[0];if(!f)return;
+  const reader=new FileReader();reader.onload=()=>loadRows(parseCSV(reader.result));reader.readAsText(f);
+});
+document.getElementById('q').addEventListener('input',e=>render(e.target.value));
+document.getElementById('clear').onclick=()=>{q.value='';render('');}
+document.getElementById('demo').onclick=()=>{
+  const csv="Name,ID,Email,Table,Seat\nAli,G1,ali@mail.com,5,2\nSara,G2,sara@mail.com,6,3\n";
+  loadRows(parseCSV(csv));
+};
+</script>
+</body></html>
